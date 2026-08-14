@@ -45,3 +45,16 @@ next-env.d.ts
 
 # Claude Code local tool permissions — machine-specific, not project config.
 .claude/settings.local.json
+
+# ── loose scratch at the repo root ──────────────────────────────────────────
+# Originals, screenshots and planning notes that were committed before the
+# ignore rules existed. The site serves the processed copies in public/images/.
+# gitignore only applies to untracked files, so these needed `git rm --cached`
+# first — they're still on disk, just no longer in the repo.
+/IMG_*.HEIC
+/Screenshot *.png
+/*.jpg
+/fitness.png
+/index.html
+/PROMPT.md
+/BUILD-PROMPT.md
