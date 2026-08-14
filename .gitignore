@@ -1,0 +1,39 @@
+node_modules/
+.next/
+out/
+build/
+.DS_Store
+*.pem
+.env*.local
+.vercel
+next-env.d.ts
+*.tsbuildinfo
+
+# Source audio: the full track stays local; only the trimmed clip in public/audio ships.
+/*.mp3
+
+captions.txt
+
+collage.txt
+travel.txt
+pages.txt
+
+# ── raw photo sources ───────────────────────────────────────────────────────
+# Originals dropped here to be processed by scripts/import_*.py. The web-sized
+# copies live in public/images/ and are what the site serves — committing these
+# would add ~500 MB of duplicates to the repo.
+/amsterdam/
+/athens/
+/china/
+/film/
+/hongkong/
+/kuala lumpur/
+/london/
+/madrid/
+/morocco/
+/mykonos/
+/paris/
+/penang/
+/running/
+/singapore/
+/dance.JPEG

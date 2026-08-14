@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+  <!-- Static harness for /wellness — mirrors MovingBoard.tsx + MovingSticker.tsx. -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>moving — preview</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #fdf7f0; --paper-edge: #efece7; --blush: #e0508f; --strava: #fc5200;
+        --ink-700: #1c1c21; --ink-800: #121215; --chrome-lo: #6d7078;
+        --mono: 'IBM Plex Mono', ui-monospace, monospace;
+        --liquid: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: var(--paper); color: var(--ink-800);
+        font-family: var(--mono);
+      }
+      .shell { max-width: 1400px; margin: 0 auto; padding: 28px 20px 120px; }
+      .back { font-family: var(--mono); font-size: 13px; color: var(--ink-700); text-decoration: none; }
+      .eyebrow {
+        margin: 20px 0 0; font-family: var(--mono); font-size: 11px;
+        text-transform: uppercase; letter-spacing: 0.28em; color: var(--chrome-lo);
+      }
+
+      .board { position: relative; max-width: 1080px; margin: 40px auto 0; padding: 0 8px 160px; }
+      .row { display: grid; gap: 56px; align-items: start; }
+      @media (min-width: 768px) { .row { grid-template-columns: 1fr 1fr; } }
+
+      /* postage-stamp frame — five mask layers, same as globals.css */
+      .stamp-frame {
+        --notch: 8px; --pitch: 24px;
+        background: #ffffff; padding: 18px;
+        filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.13));
+        -webkit-mask:
+          radial-gradient(circle var(--notch) at 50% 0, #0000 98%, #000) 0 0/var(--pitch) 100% repeat-x,
+          radial-gradient(circle var(--notch) at 50% 100%, #0000 98%, #000) 0 100%/var(--pitch) 100% repeat-x,
+          radial-gradient(circle var(--notch) at 0 50%, #0000 98%, #000) 0 0/100% var(--pitch) repeat-y,
+          radial-gradient(circle var(--notch) at 100% 50%, #0000 98%, #000) 100% 0/100% var(--pitch) repeat-y,
+          linear-gradient(#000,#000) center/calc(100% - var(--notch)*2) calc(100% - var(--notch)*2) no-repeat;
+        mask:
+          radial-gradient(circle var(--notch) at 50% 0, #0000 98%, #000) 0 0/var(--pitch) 100% repeat-x,
+          radial-gradient(circle var(--notch) at 50% 100%, #0000 98%, #000) 0 100%/var(--pitch) 100% repeat-x,
+          radial-gradient(circle var(--notch) at 0 50%, #0000 98%, #000) 0 0/100% var(--pitch) repeat-y,
+          radial-gradient(circle var(--notch) at 100% 50%, #0000 98%, #000) 100% 0/100% var(--pitch) repeat-y,
+          linear-gradient(#000,#000) center/calc(100% - var(--notch)*2) calc(100% - var(--notch)*2) no-repeat;
+      }
+      .stampfig { position: relative; z-index: 1; margin: 0 auto; width: 78%; max-width: 360px; rotate: -1.5deg; }
+      @media (min-width: 768px) { .stampfig { margin-top: 40px; } }
+      .frame { position: relative; overflow: hidden; background: #121215; }
+      .frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      /* Hover caption. Always present; only *hidden* where hovering is possible. */
+      .cap {
+        position: absolute; inset: 0; z-index: 10; display: flex;
+        align-items: center; justify-content: center; padding: 24px;
+        background: rgba(8,8,10,0.88);
+        opacity: 1; transition: opacity 400ms var(--liquid);
+      }
+      .cap p {
+        margin: 0; max-width: 34ch; text-align: center; color: #fff;
+        font-size: 13px; line-height: 1.85;
+        text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+      }
+      @media (hover: hover) {
+        .cap { opacity: 0; }
+        .frame:hover .cap { opacity: 1; }
+      }
+      .r45 { aspect-ratio: 4/5; }
+      .sq { aspect-ratio: 1; }
+
+      .racefig { position: relative; z-index: 1; margin: 0 auto; width: 86%; max-width: 420px; }
+      .racefig .frame { box-shadow: 0 12px 30px -14px rgba(0,0,0,0.45); }
+      .washi {
+        position: absolute; left: -20px; top: -16px; z-index: 3; height: 32px; width: 128px;
+        rotate: -8deg;
+        background-color: rgb(150 158 106 / 0.72);
+        background-image: radial-gradient(rgb(255 255 255 / 0.55) 1.6px, transparent 1.7px);
+        background-size: 9px 9px;
+        clip-path: polygon(2% 0, 98% 4%, 100% 96%, 0 100%);
+      }
+      .stats {
+        position: absolute; inset: 0; display: flex; flex-direction: column;
+        gap: 12px; padding: 20px; color: #fff;
+      }
+      .stats .k { font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: 0.18em; color: rgb(255 255 255 / 0.75); margin: 0; }
+      .stats .v { font-family: var(--mono); font-size: 17px; font-weight: 500; line-height: 1.2; margin: 0; text-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+      .stats .brand { margin-top: auto; font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.22em; color: var(--strava); }
+
+      .cut { position: absolute; z-index: 0; pointer-events: none; }
+      .cut svg { width: 100%; height: auto; display: block; }
+      .sun { right: -8px; top: -24px; width: 15%; }
+      .runner { left: -8px; bottom: 6px; width: 14%; }
+      .mountain { left: 77%; bottom: 6px; width: 15%; }
+      .daisies { left: 47%; top: 38%; width: 11%; }
+      .star1 { right: 3%; top: 52%; width: 9%; }
+      .star2 { right: 13%; top: 64%; width: 7%; }
+      .yoga { left: 2%; bottom: 24%; width: 9%; }
+      .duck { left: 22%; bottom: 6px; width: 10%; }
+      .cat { left: 58%; bottom: 6px; width: 9%; }
+      @media (max-width: 1279px) { .yoga { display: none; } }
+      @media (max-width: 1023px) { .runner, .mountain, .star1, .star2, .duck, .cat { display: none; } }
+      @media (max-width: 767px) { .daisies { display: none; } }
+
+      .embedwrap { position: relative; z-index: 2; margin-top: 64px; display: flex; justify-content: center; }
+      .embedcard { background: rgba(255,255,255,0.7); padding: 12px; border-radius: 6px; box-shadow: 0 10px 26px -16px rgba(0,0,0,0.4); }
+      .embedlabel { margin: 0 0 8px; text-align: center; font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: 0.22em; color: var(--chrome-lo); }
+      .embedcard iframe { display: block; border: 0; max-width: 100%; }
+      .line { position: relative; z-index: 2; margin: 40px 0 0; text-align: center; font-size: 16.5px; line-height: 1.9; }
+      .line a { color: var(--strava); font-weight: 600; text-decoration: underline; text-decoration-color: rgb(252 82 0 / 0.35); text-underline-offset: 4px; }
+      .line a:hover { text-decoration-color: var(--strava); }
+
+      .strava-follow {
+        display: inline-block; width: 48px; height: 48px;
+        background: url('public/images/logos/strava-badge.png') no-repeat 0 0;
+        background-size: 48px 174px;
+        transition: background-position 120ms steps(1);
+      }
+      .strava-follow:hover { background-position: 0 -63px; }
+      .strava-follow:active { background-position: 0 -126px; }
+      .badgerow { position: relative; z-index: 2; margin-top: 24px; display: flex; justify-content: center; }
+
+      .banner {
+        position: fixed; bottom: 14px; left: 14px; z-index: 99; font-family: var(--mono);
+        font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+        background: rgba(5,5,6,0.85); color: #b9bcc4; padding: 8px 12px; border-radius: 999px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <a class="back" href="preview.html">← home</a>
+      <p class="eyebrow" id="pgEyebrow"></p>
+
+      <div class="board" id="board">
+        <div class="cut sun" id="sun"></div>
+        <div class="cut runner" id="runner"></div>
+        <div class="cut mountain" id="mountain"></div>
+        <div class="cut daisies" id="daisies"></div>
+        <div class="cut star1" id="star1"></div>
+        <div class="cut star2" id="star2"></div>
+        <div class="cut yoga" id="yoga"></div>
+        <div class="cut duck" id="duck"></div>
+        <div class="cut cat" id="cat"></div>
+
+        <div class="row">
+          <figure class="stampfig">
+            <div class="stamp-frame">
+              <div class="frame r45">
+                <img id="stampImg" alt="">
+                <div class="cap"><p id="stampCap"></p></div>
+              </div>
+            </div>
+          </figure>
+
+          <figure class="racefig">
+            <span class="washi"></span>
+            <div class="frame sq">
+              <img id="raceImg" alt="">
+              <div class="stats" id="stats"></div>
+              <div class="cap"><p id="raceCap"></p></div>
+            </div>
+          </figure>
+        </div>
+
+        <div class="embedwrap"><div class="embedcard">
+          <p class="embedlabel">this week</p>
+          <iframe id="strava" loading="lazy" scrolling="no"></iframe>
+        </div></div>
+
+        <p class="line" id="line"></p>
+        <div class="badgerow">
+          <a id="badge" class="strava-follow" target="_blank" rel="noopener noreferrer"
+             aria-label="Follow Samantha on Strava (opens in a new tab)"></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="banner">static preview · /moving</div>
+
+    <script src="preview-data.js"></script>
+    <script>
+      // Header comes from src/data/pages.ts via preview-data.js — never retyped.
+      (function () {
+        const h = (window.PREVIEW && window.PREVIEW.pages && window.PREVIEW.pages['moving']) || null;
+        if (!h) return;
+        const eb = document.getElementById('pgEyebrow');
+        const it = document.getElementById('pgIntro');
+        if (eb) eb.textContent = h.eyebrow;
+        if (it) { if (h.intro) it.textContent = h.intro; else it.remove(); }
+      })();
+
+      const B = window.PREVIEW.moving;
+
+      document.getElementById('stampImg').src = 'public' + B.stamp.src;
+      document.getElementById('stampImg').alt = B.stamp.alt;
+      document.getElementById('raceImg').src = 'public' + B.race.src;
+      document.getElementById('raceImg').alt = B.race.alt;
+
+      document.getElementById('stampCap').textContent = B.stamp.caption;
+      document.getElementById('raceCap').textContent = B.race.caption;
+
+      document.getElementById('stats').innerHTML =
+        B.race.stats.map((s) => `<div><p class="k">${s.label}</p><p class="v">${s.value}</p></div>`).join('') +
+        `<p class="brand">STRAVA</p>`;
+
+      document.getElementById('badge').href = B.stravaHref;
+      const f = document.getElementById('strava');
+      if (B.embed) {
+        f.src = B.embed.src; f.width = B.embed.width; f.height = B.embed.height; f.title = B.embed.title;
+      } else {
+        document.querySelector('.embedwrap').remove();
+      }
+
+      document.getElementById('line').innerHTML =
+        `${B.headline.before}<a href="${B.stravaHref}" target="_blank" rel="noopener noreferrer">${B.headline.link} ↗</a>${B.headline.after}`;
+
+      // ── cut-outs, same paths as MovingSticker.tsx ──────────────────────
+      const wrap = (inner) => `<svg viewBox="0 0 100 100" aria-hidden>${inner}</svg>`;
+
+      let rays = '';
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2, len = i % 2 === 0 ? 46 : 37;
+        rays += `<line x1="${50 + Math.cos(a) * 26}" y1="${50 + Math.sin(a) * 26}" x2="${50 + Math.cos(a) * len}" y2="${50 + Math.sin(a) * len}" stroke="#e8a020" stroke-width="${i % 2 === 0 ? 7 : 5}" stroke-linecap="round"/>`;
+      }
+      document.getElementById('sun').innerHTML = wrap(
+        rays + `<circle cx="50" cy="50" r="24" fill="#efa92a"/><circle cx="50" cy="50" r="24" fill="none" stroke="#d78f14" stroke-width="1.5"/>`
+      );
+
+      const flower = (cx, cy, s) => {
+        let p = '';
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2, x = Math.cos(a) * 11, y = Math.sin(a) * 11;
+          p += `<ellipse cx="${x}" cy="${y}" rx="7" ry="4.6" transform="rotate(${(a * 180) / Math.PI} ${x} ${y})" fill="#fdfbf2" stroke="#e2ddc9" stroke-width="1"/>`;
+        }
+        return `<g transform="translate(${cx} ${cy}) scale(${s})">${p}<circle r="6" fill="#f0c33c"/></g>`;
+      };
+      document.getElementById('daisies').innerHTML = wrap(
+        `<path d="M30 96c2-22 6-34 12-44M50 96c0-24-2-36-4-48M70 96c-2-20-6-30-12-40" stroke="#6f8f4a" stroke-width="3" fill="none" stroke-linecap="round"/>` +
+        `<path d="M38 66c-7 2-12 0-14-4M62 60c7 1 11-2 12-7" stroke="#6f8f4a" stroke-width="3" fill="none" stroke-linecap="round"/>` +
+        flower(42, 50, 1) + flower(46, 24, 0.86) + flower(66, 42, 0.78)
+      );
+
+      document.getElementById('mountain').innerHTML = wrap(
+        `<path d="M6 88L36 30l16 26 10-16 26 48z" fill="#6f8f5e"/><path d="M36 30l10 18-10 16-12-14z" fill="#8aa678"/>` +
+        `<path d="M36 30l7 13-13 6z" fill="#e8eef0"/><path d="M62 40l8 13-14 5z" fill="#e8eef0"/>` +
+        `<path d="M6 88h88" stroke="#5b7a4c" stroke-width="3" stroke-linecap="round"/>`
+      );
+
+      document.getElementById('runner').innerHTML = wrap(
+        `<g stroke="#3aa5e0" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round">` +
+        `<circle cx="52" cy="22" r="13" fill="#3aa5e0"/><path d="M48 36l-4 22 12 10 4 20"/>` +
+        `<path d="M44 58l-14 12-4 18"/><path d="M50 44l16 6 8-10"/><path d="M46 46l-16 4-6 10"/>` +
+        `<path d="M8 30h12M4 44h10M12 58h10" stroke-width="4"/></g>`
+      );
+
+      document.getElementById('yoga').innerHTML = wrap(
+        `<g fill="none" stroke="#1c1c1c" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">` +
+        `<path d="M50 8c-3 6-3 10 0 14"/><path d="M50 22c-9 0-14 5-15 12-1 6 1 10 5 12"/>` +
+        `<path d="M50 22c9 0 14 5 15 12 1 6-1 10-5 12"/><path d="M35 34c-6-2-11 1-13 7-2 7 0 13 4 17"/>` +
+        `<path d="M65 34c6-2 11 1 13 7 2 7 0 13-4 17"/><circle cx="50" cy="36" r="9"/>` +
+        `<path d="M45 34c1 1.5 2.5 1.5 3.5 0M53 34c1 1.5 2.5 1.5 3.5 0" stroke-width="3"/>` +
+        `<path d="M46 41c2 2 5 2 7 0" stroke-width="3"/><path d="M50 45v45M50 90h9"/>` +
+        `<path d="M50 58l-14 12 5 8 9-8"/></g>`
+      );
+      document.getElementById('duck').innerHTML = wrap(
+        `<g fill="none" stroke="#6f8f5e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">` +
+        `<path d="M42 22c-9 0-15 6-15 14 0 6-6 8-10 14-6 9-4 22 6 28 9 5 24 6 36 2 10-3 20-9 26-16"/>` +
+        `<path d="M85 64c-6-2-14-4-22-4"/><path d="M27 36c-6 1-11 3-13 6 2 3 7 4 13 4"/>` +
+        `<path d="M40 78l-4 12M38 90l-5-3M38 90l-1-6M56 78l-3 12M55 90l-5-3M55 90l-1-6"/>` +
+        `<circle cx="44" cy="27" r="2.2" fill="#6f8f5e" stroke="none"/></g>`
+      );
+      document.getElementById('cat').innerHTML = wrap(
+        `<path d="M28 34l-4-18 16 10a34 34 0 0120 0l16-10-4 18c5 6 8 14 8 22 0 20-13 34-30 34S18 76 18 56c0-8 3-16 10-22z" fill="#fbfaf6" stroke="#1c1c1c" stroke-width="4" stroke-linejoin="round"/>` +
+        `<path d="M38 52c3-3 8-3 11 0-1 5-4 8-6 8s-5-3-5-8zM51 52c3-3 8-3 11 0-1 5-4 8-6 8s-5-3-5-8z" fill="#1c1c1c"/>` +
+        `<path d="M46 44v6M54 44v6" stroke="#1c1c1c" stroke-width="2.5" stroke-linecap="round"/>` +
+        `<path d="M45 72c3-2 7-2 10 0" stroke="#1c1c1c" stroke-width="3" fill="none" stroke-linecap="round"/>` +
+        `<path d="M18 58l-10-3M18 64l-10 2M82 58l10-3M82 64l10 2" stroke="#1c1c1c" stroke-width="2" stroke-linecap="round"/>`
+      );
+
+      // hand-drawn stars, reused from the about sticker set
+      const backing = (seed) => {
+        const j = (n) => 6 + ((seed * n) % 9);
+        return `<path d="M ${j(3)} ${j(5)} L ${100 - j(7)} ${j(2)} L ${100 - j(4)} ${100 - j(6)} L ${j(8)} ${100 - j(3)} Z" fill="#e8dcc8" opacity="0.9"/>`;
+      };
+      const star = `<path d="M50 14 L61 40 L88 43 L67 61 L74 88 L50 73 L26 88 L33 61 L12 43 L39 40 Z" fill="#241f1c" stroke="#241f1c" stroke-width="4" stroke-linejoin="round"/>`;
+      document.getElementById('star1').innerHTML = wrap(backing(4) + star);
+      document.getElementById('star2').innerHTML = wrap(backing(9) + star);
+    </script>
+  </body>
+</html>

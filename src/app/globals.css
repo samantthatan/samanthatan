@@ -1,0 +1,379 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --paper: #fdfcfb;
+    --paper-edge: #efece7;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-[var(--paper)] text-ink-900 antialiased;
+    font-feature-settings: 'kern' 1;
+  }
+
+  /* Dark gallery routes opt in via `data-theme="dark"` on <body>. */
+  body[data-theme='dark'] {
+    @apply bg-ink-950 text-chrome-hi;
+  }
+
+  ::selection {
+    @apply bg-blush/25;
+  }
+}
+
+@layer components {
+  /* Paper grain for the landing collage — keeps the white from feeling flat. */
+  .paper-grain::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Film grain overlay used inside the camera viewfinder on /film. */
+  .film-grain::after {
+    content: '';
+    position: absolute;
+    inset: -20%;
+    pointer-events: none;
+    opacity: 0.16;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)'/%3E%3C/svg%3E");
+    animation: grain-shift 1.2s steps(2) infinite;
+  }
+
+  /* The hairline + inner sheen that makes dark tiles read as glossy glass. */
+  .glossy-tile {
+    @apply relative overflow-hidden rounded-2xl bg-ink-800;
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.07),
+      inset 0 0 0 1px rgb(255 255 255 / 0.04),
+      0 20px 45px -25px rgb(0 0 0 / 0.9);
+  }
+
+  .glossy-tile::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      145deg,
+      rgb(255 255 255 / 0.14) 0%,
+      transparent 35%,
+      transparent 70%,
+      rgb(255 255 255 / 0.05) 100%
+    );
+  }
+
+  /**
+   * Editorial spread on /film.
+   *
+   * Multi-column rather than grid on purpose: a photo essay needs prints to pack
+   * tightly under their neighbours. On a grid, one short handwritten note beside
+   * a tall print inflates the whole row and leaves a dead void.
+   */
+  .film-spread {
+    columns: 1;
+    column-gap: 2.5rem;
+  }
+
+  @media (min-width: 768px) {
+    .film-spread {
+      columns: 2;
+    }
+  }
+
+  @media (min-width: 1120px) {
+    .film-spread {
+      columns: 3;
+    }
+  }
+
+  .spread-item {
+    /* Never let a print or its caption be split across a column break. */
+    break-inside: avoid;
+    -webkit-column-break-inside: avoid;
+    margin-bottom: 2.75rem;
+  }
+
+  /* The jitter comes from data; below md it's ignored so the column stays clean. */
+  @media (min-width: 768px) {
+    .spread-item {
+      width: var(--w, 100%);
+      margin-left: var(--x, 0%);
+      margin-top: var(--y, 0rem);
+    }
+  }
+
+  /**
+   * Trip spread on /travel/[slug].
+   *
+   * Multi-column flow, not absolute placement. The cards carry a caption below
+   * the photo, so their height depends on how long that line is — with absolute
+   * positioning the taller ones collided with whatever was beneath them. Columns
+   * can't collide, and varying each card's width keeps it from reading as a grid.
+   */
+  .trip-spread {
+    columns: 1;
+    column-gap: 2rem;
+  }
+
+  @media (min-width: 640px) {
+    .trip-spread {
+      columns: 2;
+      column-gap: 2.25rem;
+    }
+  }
+
+  @media (min-width: 1100px) {
+    .trip-spread {
+      columns: 3;
+      column-gap: 2.5rem;
+    }
+  }
+
+  .spread-slot {
+    break-inside: avoid;
+    -webkit-column-break-inside: avoid;
+    margin-bottom: 2.75rem;
+  }
+
+  @media (min-width: 640px) {
+    .spread-slot {
+      width: var(--sw, 100%);
+      margin-left: var(--sx, 0%);
+    }
+  }
+
+  /**
+   * Trip card — a taped-down print with an editorial title over the photo and a
+   * handwritten line beneath it.
+   *
+   * The tilt lives on the card via the `rotate` property rather than `transform`,
+   * which leaves `transform` free for Framer's entrance animation and for the
+   * hover lift. On hover the card straightens to 0deg — the strongest cue that
+   * it's a physical thing you just picked up off the table.
+   */
+  .trip-card {
+    position: relative;
+    margin: 0;
+    background: #fff;
+    padding: 10px 10px 0;
+    border-radius: 2px;
+    box-shadow:
+      0 1px 1px rgb(0 0 0 / 0.04),
+      0 18px 34px -22px rgb(0 0 0 / 0.45);
+    rotate: var(--tilt, 0deg);
+    transition:
+      rotate 600ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 600ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (hover: hover) {
+    .trip-card:hover {
+      rotate: 0deg;
+      transform: translateY(-8px);
+      box-shadow:
+        0 1px 1px rgb(0 0 0 / 0.04),
+        0 34px 60px -28px rgb(0 0 0 / 0.55);
+      z-index: 30;
+    }
+  }
+
+  /* Masking tape. Two strips, alternating corners, so the wall reads as a wall. */
+  .trip-card::before {
+    content: '';
+    position: absolute;
+    top: -10px;
+    width: 74px;
+    height: 26px;
+    background: rgb(226 214 182 / 0.72);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+    rotate: var(--tape-rot, -4deg);
+    left: var(--tape-left, 14px);
+    right: var(--tape-right, auto);
+  }
+
+  .trip-photo {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: var(--photo-aspect, 1.4);
+  }
+
+  .trip-photo img {
+    transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (hover: hover) {
+    .trip-card:hover .trip-photo img {
+      transform: scale(1.045);
+    }
+  }
+
+  /* Legibility floor for the title block, without flattening the photo. */
+  .trip-photo::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      to top,
+      rgb(8 8 10 / 0.55) 0%,
+      rgb(8 8 10 / 0.18) 34%,
+      transparent 62%
+    );
+  }
+
+  .trip-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    padding: 18px 20px;
+    pointer-events: none;
+    transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (hover: hover) {
+    .trip-card:hover .trip-overlay {
+      transform: translateY(-4px);
+    }
+  }
+
+  .chrome-text {
+    background-image: linear-gradient(
+      168deg,
+      #ffffff 0%,
+      #c9ccd4 22%,
+      #74777f 44%,
+      #f2f3f5 62%,
+      #9a9da5 82%,
+      #e8e9ec 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+@keyframes grain-shift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-2%, 1%);
+  }
+  50% {
+    transform: translate(1%, -2%);
+  }
+  75% {
+    transform: translate(-1%, 2%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ── moving board ──────────────────────────────────────────────────────────
+   Postage-stamp frame: five mask layers punch half-circles out of each edge
+   and leave the middle solid. Cheaper and crisper than shipping a PNG frame,
+   and it adapts to any photo ratio.
+   ------------------------------------------------------------------------ */
+.stamp-frame {
+  --notch: 8px;
+  --pitch: 24px;
+  /* Pure white, not off-white: the notches are cut *through* to the page, so a
+     frame close to the paper colour makes the perforations invisible. */
+  background: #ffffff;
+  padding: 18px;
+  filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.13));
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 50% 0, #0000 98%, #000) 0 0 / var(--pitch) 100% repeat-x,
+    radial-gradient(circle var(--notch) at 50% 100%, #0000 98%, #000) 0 100% / var(--pitch) 100% repeat-x,
+    radial-gradient(circle var(--notch) at 0 50%, #0000 98%, #000) 0 0 / 100% var(--pitch) repeat-y,
+    radial-gradient(circle var(--notch) at 100% 50%, #0000 98%, #000) 100% 0 / 100% var(--pitch) repeat-y,
+    linear-gradient(#000, #000) center / calc(100% - var(--notch) * 2) calc(100% - var(--notch) * 2) no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 50% 0, #0000 98%, #000) 0 0 / var(--pitch) 100% repeat-x,
+    radial-gradient(circle var(--notch) at 50% 100%, #0000 98%, #000) 0 100% / var(--pitch) 100% repeat-x,
+    radial-gradient(circle var(--notch) at 0 50%, #0000 98%, #000) 0 0 / 100% var(--pitch) repeat-y,
+    radial-gradient(circle var(--notch) at 100% 50%, #0000 98%, #000) 100% 0 / 100% var(--pitch) repeat-y,
+    linear-gradient(#000, #000) center / calc(100% - var(--notch) * 2) calc(100% - var(--notch) * 2) no-repeat;
+}
+
+/* Washi tape: olive, translucent, with a dotted print and torn-ish ends. */
+.washi {
+  background-color: rgb(150 158 106 / 0.72);
+  background-image: radial-gradient(rgb(255 255 255 / 0.55) 1.6px, transparent 1.7px);
+  background-size: 9px 9px;
+  clip-path: polygon(2% 0, 98% 4%, 100% 96%, 0 100%);
+}
+
+/* ── Strava follow badge ───────────────────────────────────────────────────
+   Strava's own 48×174 sprite: three 48px states stacked at 0 / -63 / -126.
+   Served locally rather than hotlinked from badges.strava.com — one fewer
+   third-party request, and the badge can't vanish if they move the file.
+   ------------------------------------------------------------------------ */
+.strava-follow {
+  display: inline-block;
+  width: 48px;
+  height: 48px;
+  background: url('/images/logos/strava-badge.png') no-repeat 0 0;
+  background-size: 48px 174px;
+  transition: background-position 120ms steps(1);
+}
+.strava-follow:hover { background-position: 0 -63px; }
+.strava-follow:active { background-position: 0 -126px; }
+.strava-follow:focus-visible {
+  background-position: 0 -63px;
+  outline: 2px solid var(--blush);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* ── beli profile card ─────────────────────────────────────────────────────
+   Ported from a standalone widget. The palette is scoped to the card so the
+   dark receipt look can't leak into the page around it.
+   ------------------------------------------------------------------------ */
+.beli-card {
+  --bl-ink: #17232f;
+  --bl-ink-soft: #223244;
+  --bl-paper: #f4efe2;
+  --bl-paper-dim: #cdc4ad;
+  --bl-amber: #d3a24c;
+  --bl-amber-soft: #a9803c;
+  --bl-green: #6fb98a;
+  --bl-green-dim: #3f6b52;
+  --bl-line: #33455a;
+
+  background: var(--bl-ink);
+  color: var(--bl-paper);
+}
+
+/* Torn ticket edge, top and bottom — half-circles punched out of the card. */
+.beli-perf {
+  height: 14px;
+  background: radial-gradient(circle at 10px 0, transparent 7px, var(--bl-ink) 7.5px) 0 0 / 20px 14px
+    repeat-x;
+}
+.beli-perf-bottom {
+  transform: scaleY(-1);
+}

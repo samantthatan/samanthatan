@@ -1,0 +1,655 @@
+<!doctype html>
+<!--
+  DISPOSABLE PREVIEW HARNESS — not part of the Next.js app.
+
+  Purpose: see the design and, more importantly, actually compile and run the
+  liquid-chrome shader, since there's no Node on this machine to run `next dev`.
+
+  The GLSL below is copy-pasted verbatim from
+  src/components/chrome/liquidChromeShader.ts (NUM_BALLS=7, MAX_STEPS=72,
+  aberration on) and the metaball animation is the same maths as
+  LiquidChromeMesh.tsx, including the simplex field from src/lib/noise.ts.
+  Layout numbers come from src/data/collage.ts.
+
+  Delete this file whenever you like.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>preview — samantha tan</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #fdfcfb;
+        --paper-edge: #efece7;
+        --blush: #e0508f;
+        --ink-950: #050506;
+        --ink-900: #0a0a0c;
+        --ink-800: #121215;
+        --chrome-hi: #f4f5f7;
+        --chrome-mid: #b9bcc4;
+        --chrome-lo: #6d7078;
+        --hand: 'Caveat', 'Bradley Hand', cursive;
+        --mono: 'IBM Plex Mono', ui-monospace, monospace;
+        --sans: 'Inter', system-ui, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: var(--sans); background: var(--paper); color: var(--ink-900); }
+
+      /* ── landing hero ─────────────────────────────────────────────── */
+      .hero {
+        position: relative;
+        min-height: 100svh;
+        overflow: hidden;
+        background: var(--paper);
+      }
+      .hero::before {
+        content: '';
+        position: absolute; inset: 0; pointer-events: none; opacity: 0.035; z-index: 6;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+      }
+      /* the R3F <ChromeStage variant="hero"> equivalent */
+      #chrome {
+        position: absolute;
+        left: 58%; top: 47%;
+        transform: translate(-50%, -50%);
+        width: min(82vw, 920px);
+        height: min(62vh, 620px);
+        opacity: 0.85;
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      #transition {
+        position: fixed; inset: 0; z-index: 90; background: var(--ink-950);
+        opacity: 0; pointer-events: none;
+        transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #transition.on { opacity: 0.92; }
+      #chrome.leaving {
+        transform: translate(-50%, -50%) scale(1.9);
+        transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .obj {
+        position: absolute;
+        display: block;
+        text-decoration: none;
+        cursor: pointer;
+        border: 0; padding: 0; background: none;
+        transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .obj img {
+        display: block; width: 100%; height: auto;
+        filter: drop-shadow(0 14px 22px rgba(0,0,0,0.16));
+        transition: filter 420ms cubic-bezier(0.22, 1, 0.36, 1);
+        -webkit-user-drag: none; user-select: none;
+      }
+      .obj:hover img {
+        filter: drop-shadow(0 22px 30px rgba(0,0,0,0.20)) grayscale(1) contrast(1.75) brightness(1.12) saturate(0.15);
+      }
+      .obj .sheen {
+        position: absolute; inset: 0; overflow: hidden; opacity: 0; pointer-events: none;
+        transition: opacity 300ms;
+      }
+      .obj:hover .sheen { opacity: 1; }
+      .obj .sheen i {
+        position: absolute; top: -40%; bottom: -40%; width: 50%; left: 0;
+        background: linear-gradient(100deg, transparent 0%, rgba(255,255,255,0.05) 35%, rgba(255,255,255,0.85) 50%, rgba(255,255,255,0.05) 65%, transparent 100%);
+        mix-blend-mode: overlay; filter: blur(2px);
+        transform: translateX(-120%);
+      }
+      .obj:hover .sheen i { animation: sweep 1.5s cubic-bezier(0.4,0,0.6,1) infinite; }
+      @keyframes sweep {
+        0% { transform: translateX(-120%); }
+        70%, 100% { transform: translateX(220%); }
+      }
+      .obj .label {
+        position: absolute; left: 50%; top: 100%; margin-top: 12px;
+        transform: translateX(-50%) translateY(-6px);
+        white-space: nowrap; text-align: center; opacity: 0; pointer-events: none;
+        transition: opacity 260ms, transform 260ms;
+      }
+      .obj:hover .label { opacity: 1; transform: translateX(-50%) translateY(0); }
+      .label .l1 { display: block; font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.2em; color: #1c1c21; }
+      .label .l3 {
+        display: block; margin-top: 3px; font-family: var(--mono); font-size: 9px;
+        text-transform: uppercase; letter-spacing: 0.18em; color: #9a9891;
+      }
+      .label .l2 { display: block; margin-top: 2px; font-family: var(--hand); font-size: 15px; line-height: 1; color: var(--blush); }
+
+      .greeting { position: absolute; inset-inline: 0; top: 42%; z-index: 10; text-align: center; }
+      .greeting a { text-decoration: none; display: inline-block; }
+      .greeting .name {
+        display: block; font-family: var(--hand); font-weight: 700;
+        font-size: clamp(2.4rem, 6.5vw, 4.6rem); line-height: 0.95; color: var(--blush);
+        transition: transform 300ms cubic-bezier(0.22,1,0.36,1);
+      }
+      .greeting a:hover .name {
+        transform: scale(1.03) rotate(-0.6deg);
+        background-image: linear-gradient(168deg,#fff 0%,#c9ccd4 22%,#74777f 44%,#f2f3f5 62%,#9a9da5 82%,#e8e9ec 100%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+      }
+      .greeting .sub { margin-top: 8px; font-family: var(--mono); font-size: clamp(0.6rem,1.15vw,0.82rem); letter-spacing: 0.06em; color: #1c1c21; }
+
+      /* ── dark gallery section ─────────────────────────────────────── */
+      .dark { background: var(--ink-950); color: var(--chrome-hi); padding: 48px 40px 90px; }
+      .eyebrow { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.28em; color: var(--chrome-lo); }
+      .intro { margin-top: 12px; max-width: 42rem; font-family: var(--mono); font-size: 14px; line-height: 1.7; color: var(--chrome-mid); }
+      .md   { grid-column: span 2; grid-row: span 4; }
+      .tall { grid-column: span 2; grid-row: span 6; }
+      .sm   { grid-column: span 2; grid-row: span 3; }
+      .wide { grid-column: span 4; grid-row: span 4; }
+      .off-up { margin-top: -36px; }
+      .off-dn { margin-top: 24px; }
+      .banner {
+        position: fixed; z-index: 99; bottom: 14px; left: 14px;
+        font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+        background: rgba(5,5,6,0.85); color: #b9bcc4; padding: 8px 12px; border-radius: 999px;
+        border: 1px solid rgba(255,255,255,0.14);
+      }
+      #glerr {
+        position: fixed; z-index: 100; inset: auto 14px 14px auto; max-width: 46ch;
+        font-family: var(--mono); font-size: 10px; line-height: 1.5; color: #ffb4b4;
+        background: rgba(40,0,0,0.9); border: 1px solid #833; border-radius: 8px; padding: 10px 12px;
+        white-space: pre-wrap; display: none;
+      }
+      @media (max-width: 1000px) {
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ─────────────── LANDING ─────────────── -->
+    <section class="hero">
+      <canvas id="chrome"></canvas>
+      <div id="objects"></div>
+      <div class="greeting">
+        <a href="preview-about.html" id="nameLink">
+          <span class="name">hi! i'm samantha!</span>
+        </a>
+        <p class="sub">welcome! click around to learn about me :)</p>
+      </div>
+    </section>
+
+
+    <audio id="clip" src="public/audio/silver-springs-clip.mp3" loop preload="none"></audio>
+    <div id="transition"></div>
+    <div class="banner">static preview · landing</div>
+    <pre id="glerr"></pre>
+
+    <script>
+      /* ══════════════════════════════════════════════════════════════
+         1. Collage — data mirrored from src/data/collage.ts
+         ══════════════════════════════════════════════════════════════ */
+      const collageItems = [
+        { id:'film',      label:'film',     blurb:'recent shots from the fujifilm xt30 iii',        src:'public/images/collage/filmstrip.jpg',       pos:{x:15.5,y:6},  width:9,  rotate:-13, z:3 },
+        { id:'travel',    label:'travel',   blurb:'the world through my eyes', src:'public/images/collage/travel-cut.png',          pos:{x:41.5,y:5},  width:17, rotate:4,   z:4 },
+        { id:'work',      label:'work',     blurb:'the professional stuff',  src:'public/images/collage/professional-cut.png',    pos:{x:73.5,y:6},  width:13, rotate:7,   z:3 },
+        { id:'wellness',  label:'moving',   blurb:'everything ends up on strava',    src:'public/images/collage/fitness.png',         pos:{x:13,y:58}, width:14, rotate:-6,  z:2 },
+        { id:'food',      label:'food',     blurb:'the phone eats first',                  src:'public/images/collage/food-cut.png',            pos:{x:72,y:58}, width:16, rotate:3,   z:3 },
+        { id:'fleetwood', label:'rumours',  blurb:'FAVORITE ALBUM OF ALL TIME... hover to hear it',                   src:'public/images/collage/fleetwood-cut.png',   pos:{x:42.5,y:68}, width:15, rotate:6,   z:5 },
+      ];
+
+      // Objects with a static preview page. The rest are real routes in the Next
+      // app but have nothing to point at here, so they stay inert rather than
+      // dead-linking to a 404. (The greeting links to /about separately.)
+      const PREVIEW_PAGES = {
+        film: 'preview-film.html',
+        travel: 'preview-travel.html',
+        work: 'preview-work.html',
+        wellness: 'preview-moving.html',
+        food: 'preview-food.html',
+      };
+
+      // Off-site destinations. These open in a new tab and skip the chrome
+      // transition, which is a promise of same-site navigation.
+      const EXTERNAL = {};   // the strava link now lives on the moving page
+
+      /* Hover-to-play for the record. Mirrors ui/AlbumPreview.tsx: hover is not a
+         user gesture, so the first play() is blocked by autoplay policy until any
+         click has happened. We attempt it, and if it's refused we say so. */
+      const clip = document.getElementById('clip');
+      let fadeTimer = null;
+      let unlocked = false;
+      addEventListener('pointerdown', () => { unlocked = true; }, { once: true });
+
+      function fadeTo(to, thenPause) {
+        clearInterval(fadeTimer);
+        const from = clip.volume;
+        let i = 0;
+        fadeTimer = setInterval(() => {
+          i += 1;
+          clip.volume = Math.min(1, Math.max(0, from + ((to - from) * i) / 12));
+          if (i >= 12) {
+            clearInterval(fadeTimer);
+            if (thenPause) clip.pause();
+          }
+        }, 15);
+      }
+
+      function setAudioLabel(el, text) {
+        const l3 = el.querySelector('.l3');
+        if (l3) l3.textContent = text;
+      }
+
+      async function playClip(el) {
+        clearInterval(fadeTimer);
+        clip.volume = 0;
+        try {
+          await clip.play();
+          setAudioLabel(el, '\u266a silver springs');
+          fadeTo(0.55, false);
+        } catch {
+          setAudioLabel(el, unlocked ? 'audio blocked' : 'click once for sound');
+        }
+      }
+
+      function stopClip(el) {
+        if (!clip.paused) fadeTo(0, true);
+        setAudioLabel(el, 'hover to play');
+      }
+
+      let leaving = false;
+      function goTo(url) {
+        if (leaving) return;
+        leaving = true;
+        document.getElementById('transition').classList.add('on');
+        document.getElementById('chrome').classList.add('leaving');
+        // 480ms matches COVER_MS in ui/ChromeTransition.tsx, where the router
+        // push happens behind the chrome once it has flooded the screen.
+        setTimeout(() => { location.href = url; }, 480);
+      }
+
+      // The name is the link to /about, same as HandwrittenGreeting.tsx.
+      document.getElementById('nameLink').addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        goTo('preview-about.html');
+      });
+
+      const objectsEl = document.getElementById('objects');
+      for (const item of collageItems) {
+        const external = EXTERNAL[item.id];
+        const target = external || PREVIEW_PAGES[item.id];
+        const a = document.createElement(target ? 'a' : 'button');
+        if (target) a.href = target;
+        if (external) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+        a.className = 'obj';
+        a.style.left = item.pos.x + '%';
+        a.style.top = item.pos.y + '%';
+        a.style.width = item.width + 'vw';
+        a.style.zIndex = String(item.z + 2);
+        a.style.transform = `rotate(${item.rotate}deg)`;
+        a.innerHTML =
+          `<img src="${item.src}" alt="">` +
+          `<span class="sheen"><i></i></span>` +
+          `<span class="label"><span class="l1">${item.label}</span>` +
+          `<span class="l2">${item.blurb}</span>` +
+          `<span class="l3">${external ? 'opens strava ↗' : target ? 'click to open →' : 'no preview page'}</span></span>`;
+
+        if (external) {
+          // plain anchor: new tab, no transition
+        } else if (target) {
+          a.addEventListener('click', e => { e.preventDefault(); goTo(target); });
+        } else if (item.id === 'fleetwood') {
+          setAudioLabel(a, 'hover to play');
+          a.addEventListener('pointerenter', () => playClip(a));
+          a.addEventListener('pointerleave', () => stopClip(a));
+          a.addEventListener('click', () => (clip.paused ? playClip(a) : stopClip(a)));
+        } else {
+          a.style.cursor = 'default';
+        }
+        a.addEventListener('mouseenter', () => {
+          a.style.transform = 'rotate(0deg) translateY(-14px) scale(1.06)';
+          excitement = 1;
+        });
+        a.addEventListener('mouseleave', () => {
+          a.style.transform = `rotate(${item.rotate}deg)`;
+          excitement = 0;
+        });
+        objectsEl.appendChild(a);
+      }
+
+      /* ══════════════════════════════════════════════════════════════
+         2. Simplex noise — ported from src/lib/noise.ts
+         ══════════════════════════════════════════════════════════════ */
+      const GRAD3 = new Float32Array([1,1,0,-1,1,0,1,-1,0,-1,-1,0,1,0,1,-1,0,1,1,0,-1,-1,0,-1,0,1,1,0,-1,1,0,1,-1,0,-1,-1]);
+      const F3 = 1/3, G3 = 1/6;
+      function makeNoise(seed) {
+        const p = new Uint8Array(256);
+        for (let i=0;i<256;i++) p[i]=i;
+        let s = seed >>> 0;
+        const rand = () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = s;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        for (let i=255;i>0;i--) { const j = Math.floor(rand()*(i+1)); const tmp=p[i]; p[i]=p[j]; p[j]=tmp; }
+        const perm = new Uint8Array(512), permMod12 = new Uint8Array(512);
+        for (let i=0;i<512;i++) { perm[i]=p[i&255]; permMod12[i]=perm[i]%12; }
+        return function noise3D(x,y,z) {
+          const s0 = (x+y+z)*F3;
+          const i = Math.floor(x+s0), j = Math.floor(y+s0), k = Math.floor(z+s0);
+          const t0v = (i+j+k)*G3;
+          const x0 = x-(i-t0v), y0 = y-(j-t0v), z0 = z-(k-t0v);
+          let i1,j1,k1,i2,j2,k2;
+          if (x0>=y0) {
+            if (y0>=z0)      { i1=1;j1=0;k1=0; i2=1;j2=1;k2=0; }
+            else if (x0>=z0) { i1=1;j1=0;k1=0; i2=1;j2=0;k2=1; }
+            else             { i1=0;j1=0;k1=1; i2=1;j2=0;k2=1; }
+          } else {
+            if (y0<z0)       { i1=0;j1=0;k1=1; i2=0;j2=1;k2=1; }
+            else if (x0<z0)  { i1=0;j1=1;k1=0; i2=0;j2=1;k2=1; }
+            else             { i1=0;j1=1;k1=0; i2=1;j2=1;k2=0; }
+          }
+          const x1=x0-i1+G3, y1=y0-j1+G3, z1=z0-k1+G3;
+          const x2=x0-i2+2*G3, y2=y0-j2+2*G3, z2=z0-k2+2*G3;
+          const x3=x0-1+3*G3, y3=y0-1+3*G3, z3=z0-1+3*G3;
+          const ii=i&255, jj=j&255, kk=k&255;
+          let n0=0,n1=0,n2=0,n3=0, tt;
+          tt = 0.6-x0*x0-y0*y0-z0*z0;
+          if (tt>0){ const g=permMod12[ii+perm[jj+perm[kk]]]*3; tt*=tt; n0=tt*tt*(GRAD3[g]*x0+GRAD3[g+1]*y0+GRAD3[g+2]*z0); }
+          tt = 0.6-x1*x1-y1*y1-z1*z1;
+          if (tt>0){ const g=permMod12[ii+i1+perm[jj+j1+perm[kk+k1]]]*3; tt*=tt; n1=tt*tt*(GRAD3[g]*x1+GRAD3[g+1]*y1+GRAD3[g+2]*z1); }
+          tt = 0.6-x2*x2-y2*y2-z2*z2;
+          if (tt>0){ const g=permMod12[ii+i2+perm[jj+j2+perm[kk+k2]]]*3; tt*=tt; n2=tt*tt*(GRAD3[g]*x2+GRAD3[g+1]*y2+GRAD3[g+2]*z2); }
+          tt = 0.6-x3*x3-y3*y3-z3*z3;
+          if (tt>0){ const g=permMod12[ii+1+perm[jj+1+perm[kk+1]]]*3; tt*=tt; n3=tt*tt*(GRAD3[g]*x3+GRAD3[g+1]*y3+GRAD3[g+2]*z3); }
+          return 32*(n0+n1+n2+n3);
+        };
+      }
+      const noise3D = makeNoise(20280);
+
+      /* ══════════════════════════════════════════════════════════════
+         3. The shader — verbatim from liquidChromeShader.ts
+         ══════════════════════════════════════════════════════════════ */
+      const NUM_BALLS = 7, MAX_STEPS = 72;
+      const CAM_Z = 3.2, FOV_SCALE = 0.62, WORLD_HALF_EXTENT = CAM_Z * FOV_SCALE;
+
+      const VERT = `
+        attribute vec2 aPos;
+        varying vec2 vUv;
+        void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }
+      `;
+
+      const FRAG = `
+        precision highp float;
+
+        #define NUM_BALLS ${NUM_BALLS}
+        #define MAX_STEPS ${MAX_STEPS}
+
+        uniform float uTime;
+        uniform float uAspect;
+        uniform float uRipple;
+        uniform float uBlend;
+        uniform float uOpacity;
+        uniform vec2  uPointer;
+        uniform vec3  uTint;
+        uniform vec4  uBalls[NUM_BALLS];
+
+        varying vec2 vUv;
+
+        float smin(float a, float b, float k) {
+          float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+          return mix(b, a, h) - k * h * (1.0 - h);
+        }
+
+        float sdScene(vec3 p) {
+          float d = 1e5;
+          for (int i = 0; i < NUM_BALLS; i++) {
+            vec4 b = uBalls[i];
+            d = smin(d, length(p - b.xyz) - b.w, uBlend);
+          }
+
+          float ripple = sin(6.0 * p.x + uTime * 2.1) * sin(5.0 * p.y - uTime * 1.6)
+                       * sin(4.0 * p.z + uTime * 1.2);
+          d += 0.030 * uRipple * ripple;
+
+          vec2 pointerWorld = uPointer * vec2(uAspect, 1.0) * ${WORLD_HALF_EXTENT.toFixed(4)};
+          float dp = length(p.xy - pointerWorld);
+          d -= 0.075 * exp(-dp * dp * 1.1);
+
+          return d;
+        }
+
+        vec3 calcNormal(vec3 p) {
+          vec2 e = vec2(0.0016, 0.0);
+          return normalize(vec3(
+            sdScene(p + e.xyy) - sdScene(p - e.xyy),
+            sdScene(p + e.yxy) - sdScene(p - e.yxy),
+            sdScene(p + e.yyx) - sdScene(p - e.yyx)
+          ));
+        }
+
+        vec3 envSample(vec3 d) {
+          float y = clamp(d.y, -1.0, 1.0);
+
+          // A HARD horizon split does most of the work: a mirror finish reads as
+          // a mirror because it reflects sharp edges, not smooth gradients.
+          float above = smoothstep(-0.025, 0.025, y);
+          vec3 sky   = mix(vec3(0.99, 0.74, 0.87), vec3(1.0, 0.96, 0.99), smoothstep(0.0, 0.9, y));
+          vec3 floorC = mix(vec3(0.16, 0.020, 0.075), vec3(0.62, 0.17, 0.36), smoothstep(-1.0, 0.0, y));
+          vec3 col = mix(floorC, sky, above);
+
+          // Softbox array -> the long white streaks that say "polished".
+          float b1 = smoothstep(0.038, 0.0, abs(y - 0.44));
+          float b2 = smoothstep(0.030, 0.0, abs(y - 0.17));
+          float b3 = smoothstep(0.040, 0.0, abs(y + 0.32));
+          col += vec3(1.0, 0.98, 0.99) * (b1 * 2.1 + b2 * 1.5 + b3 * 0.7);
+
+          // Break up the pure horizontal banding.
+          col *= 0.86 + 0.30 * smoothstep(0.95, 0.0, abs(d.x * 0.8 + d.z * 0.6));
+
+          return col * uTint;
+        }
+
+        void main() {
+          vec2 uv = (vUv - 0.5) * 2.0;
+          uv.x *= uAspect;
+
+          vec3 ro = vec3(0.0, 0.0, ${CAM_Z.toFixed(4)});
+          vec3 rd = normalize(vec3(uv * ${FOV_SCALE.toFixed(4)}, -1.0));
+
+          float t = 0.0;
+          float minD = 1e5;
+          bool hit = false;
+
+          for (int i = 0; i < MAX_STEPS; i++) {
+            vec3 p = ro + rd * t;
+            float d = sdScene(p);
+            minD = min(minD, d);
+            if (d < 0.0016) { hit = true; break; }
+            t += d * 0.85;
+            if (t > 7.0) break;
+          }
+
+          if (!hit) {
+            float edge = smoothstep(0.05, 0.0, minD);
+            if (edge <= 0.004) discard;
+            gl_FragColor = vec4(vec3(0.95, 0.74, 0.84) * edge * 0.45, edge * 0.5 * uOpacity);
+            return;
+          }
+
+          vec3 p = ro + rd * t;
+          vec3 n = calcNormal(p);
+          vec3 v = -rd;
+
+          float fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
+
+          vec3 r = reflect(rd, n);
+          float ab = 0.018 + 0.055 * fres;
+          vec3 refl = vec3(
+            envSample(normalize(r + n * ab)).r,
+            envSample(r).g,
+            envSample(normalize(r - n * ab)).b
+          );
+
+          vec3 rr = refract(rd, n, 1.0 / 1.62);
+          vec3 trans = envSample(rr);
+
+          vec3 col = mix(trans * 0.42, refl, clamp(0.62 + 0.38 * fres, 0.0, 1.0));
+
+          vec3 L = normalize(vec3(0.35, 0.9, 0.45));
+          col += vec3(1.0) * pow(max(dot(reflect(-L, n), v), 0.0), 120.0) * 1.25;
+
+          col = col / (1.0 + col);
+          col = pow(col, vec3(0.4545));
+
+          gl_FragColor = vec4(col, uOpacity);
+        }
+      `;
+
+      /* ══════════════════════════════════════════════════════════════
+         5. WebGL bootstrap + the LiquidChromeMesh animation loop
+         ══════════════════════════════════════════════════════════════ */
+      const errEl = document.getElementById('glerr');
+      function fail(msg) { errEl.style.display = 'block'; errEl.textContent = msg; console.error(msg); }
+
+      const canvas = document.getElementById('chrome');
+      const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false });
+      let excitement = 0;
+
+      if (!gl) {
+        fail('No WebGL context available.');
+      } else {
+        const compile = (type, src) => {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+            fail((type === gl.VERTEX_SHADER ? 'VERTEX' : 'FRAGMENT') + ' SHADER FAILED\n\n' + gl.getShaderInfoLog(sh));
+            return null;
+          }
+          return sh;
+        };
+
+        const vs = compile(gl.VERTEX_SHADER, VERT);
+        const fs = compile(gl.FRAGMENT_SHADER, FRAG);
+
+        if (vs && fs) {
+          const prog = gl.createProgram();
+          gl.attachShader(prog, vs);
+          gl.attachShader(prog, fs);
+          gl.linkProgram(prog);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+            fail('LINK FAILED\n\n' + gl.getProgramInfoLog(prog));
+          } else {
+            gl.useProgram(prog);
+            console.log('%c✓ liquid-chrome shader compiled and linked', 'color:#6f6');
+
+            const buf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+            const loc = gl.getAttribLocation(prog, 'aPos');
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+            const U = name => gl.getUniformLocation(prog, name);
+            const uTime = U('uTime'), uAspect = U('uAspect'), uRipple = U('uRipple'),
+                  uBlend = U('uBlend'), uOpacity = U('uOpacity'), uPointer = U('uPointer'),
+                  uTint = U('uTint'), uBalls = U('uBalls');
+
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+            // hero variant settings, from variants.ts
+            const spread = [1.25, 0.80, 0.60], baseRadius = 0.26, blend = 0.44,
+                  pointerPull = 1, speed = 1, tint = [1.0, 0.62, 0.78];
+
+            const balls = new Float32Array(NUM_BALLS * 4);
+            let time = 0, ripple = 0, blendNow = blend;
+            const ptr = { x: 0, y: 0 }, ptrTarget = { x: 0, y: 0 };
+            let ptrSpeed = 0;
+
+            window.addEventListener('pointermove', e => {
+              const r = canvas.getBoundingClientRect();
+              if (!r.width || !r.height) return;
+              const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+              const ny = -(((e.clientY - r.top) / r.height) * 2 - 1);
+              ptrSpeed = Math.hypot(nx - ptrTarget.x, ny - ptrTarget.y);
+              ptrTarget.x = nx; ptrTarget.y = ny;
+            }, { passive: true });
+
+            const dprCap = 1.75;
+            function resize() {
+              const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+              const w = Math.round(canvas.clientWidth * dpr);
+              const h = Math.round(canvas.clientHeight * dpr);
+              if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w; canvas.height = h;
+                gl.viewport(0, 0, w, h);
+              }
+              return canvas.clientWidth / Math.max(canvas.clientHeight, 1);
+            }
+
+            const lerp = (a, b, t) => a + (b - a) * t;
+            let last = performance.now();
+
+            function frame(now) {
+              const dt = Math.min((now - last) / 1000, 1 / 30);
+              last = now;
+              const aspect = resize();
+              time += dt * speed;
+
+              ptr.x = lerp(ptr.x, ptrTarget.x, 1 - Math.pow(0.001, dt));
+              ptr.y = lerp(ptr.y, ptrTarget.y, 1 - Math.pow(0.001, dt));
+
+              const kick = Math.min(1, ptrSpeed * 14) + excitement;
+              ripple = lerp(ripple, Math.min(1.6, kick), 1 - Math.pow(0.02, dt));
+              ptrSpeed *= 0.86;
+
+              blendNow = lerp(blendNow, blend * (1 + 0.35 * Math.min(1, excitement)), 1 - Math.pow(0.05, dt));
+
+              const pwx = ptr.x * WORLD_HALF_EXTENT * aspect;
+              const pwy = ptr.y * WORLD_HALF_EXTENT;
+
+              for (let i = 0; i < NUM_BALLS; i++) {
+                const o = i * 4;
+                if (i === 0) {
+                  balls[o]   = lerp(balls[o],   pwx * pointerPull, 1 - Math.pow(0.006, dt));
+                  balls[o+1] = lerp(balls[o+1], pwy * pointerPull, 1 - Math.pow(0.006, dt));
+                  balls[o+2] = Math.sin(time * 0.7) * 0.18;
+                  balls[o+3] = baseRadius * (1.12 + 0.06 * Math.sin(time * 2.3));
+                  continue;
+                }
+                const seed = i * 4.73;
+                const nx = noise3D(time * 0.16 + seed, seed * 0.31, 0.0);
+                const ny = noise3D(seed * 0.77, time * 0.14 + seed, 3.11);
+                const nz = noise3D(seed + 7.7, 1.9, time * 0.12);
+                const nr = noise3D(time * 0.29 + seed, 1.73, 2.31);
+                const lean = 0.22 * pointerPull;
+                balls[o]   = nx * spread[0] + pwx * lean;
+                balls[o+1] = ny * spread[1] + pwy * lean;
+                balls[o+2] = nz * spread[2];
+                balls[o+3] = baseRadius * (1 + 0.18 * nr);
+              }
+
+              gl.clearColor(0, 0, 0, 0);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+
+              gl.uniform1f(uTime, time);
+              gl.uniform1f(uAspect, aspect);
+              gl.uniform1f(uRipple, ripple);
+              gl.uniform1f(uBlend, blendNow);
+              gl.uniform1f(uOpacity, 1);
+              gl.uniform2f(uPointer, ptr.x, ptr.y);
+              gl.uniform3f(uTint, tint[0], tint[1], tint[2]);
+              gl.uniform4fv(uBalls, balls);
+
+              gl.drawArrays(gl.TRIANGLES, 0, 3);
+              requestAnimationFrame(frame);
+            }
+            requestAnimationFrame(frame);
+          }
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <!--
+    Static harness for /about — mirrors AboutBoard.tsx + Sticker.tsx.
+    Drag the polaroids off the text. Delete with the other preview files.
+  -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>about — preview</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #fdfcfb; --paper-edge: #efece7; --blush: #e0508f;
+        --ink-600: #2a2a31; --ink-700: #1c1c21; --ink-800: #121215;
+        --hand: 'Caveat', cursive; --mono: 'IBM Plex Mono', ui-monospace, monospace;
+        --liquid: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--paper); color: var(--ink-800); font-family: var(--mono); }
+      .shell { max-width: 1400px; margin: 0 auto; padding: 28px 20px 120px; }
+      @media (min-width: 1024px) { .shell { padding-left: 48px; padding-right: 48px; } }
+      .back { font-family: var(--mono); font-size: 13px; color: var(--ink-700); text-decoration: none; }
+      .eyebrow { margin: 20px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.28em; color: #6d7078; }
+
+      .wrap { max-width: 1100px; margin: 28px auto 0; }
+      .hintbar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-bottom: 24px; }
+      .hint { margin: 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; color: var(--ink-600); }
+      .tidy {
+        border: 1px solid var(--paper-edge); background: none; border-radius: 999px;
+        padding: 6px 12px; font-family: var(--mono); font-size: 10px; text-transform: uppercase;
+        letter-spacing: 0.14em; color: var(--ink-700); cursor: pointer;
+      }
+      .tidy:hover { border-color: var(--ink-600); color: #000; }
+
+      .board { display: grid; gap: 56px; }
+      @media (min-width: 1024px) {
+        .board { grid-template-columns: minmax(0,1fr) clamp(240px,26vw,320px); gap: 80px; }
+      }
+      .col { position: relative; }
+      .letter { position: relative; z-index: 1; font-size: 14.5px; line-height: 2.1; }
+      .letter p { margin: 0 0 28px; }
+      .sig { font-family: var(--hand); font-size: 2.4rem; line-height: 1; color: var(--blush); }
+
+      .texture { position: absolute; z-index: -1; pointer-events: none; aspect-ratio: 1; }
+      .texture svg { width: 100%; height: 100%; display: block; }
+      .board { isolation: isolate; }
+      .sticker { position: absolute; z-index: 0; pointer-events: none; opacity: 0.85; }
+      .sticker svg { width: 100%; height: auto; display: block; }
+
+      .photos { display: flex; flex-direction: column; align-items: center; gap: 48px; }
+      @media (min-width: 1024px) { .photos { align-items: stretch; } }
+      .polaroid {
+        margin: 0; background: #fff; padding: 10px 10px 0; width: 100%; max-width: 280px;
+        box-shadow: 0 10px 26px -12px rgba(0,0,0,0.45);
+      }
+      .polaroid .frame { position: relative; aspect-ratio: 4/5; overflow: hidden; background: #121215; }
+      .polaroid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+      .polaroid figcaption { padding: 10px 0; text-align: center; font-family: var(--hand); font-size: 17px; line-height: 1; color: var(--ink-700); }
+
+      .banner {
+        position: fixed; bottom: 14px; left: 14px; z-index: 99; font-size: 10px;
+        letter-spacing: 0.12em; text-transform: uppercase; background: rgba(5,5,6,0.85);
+        color: #b9bcc4; padding: 8px 12px; border-radius: 999px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <a class="back" href="preview.html">← home</a>
+      <p class="eyebrow" id="pgEyebrow"></p>
+
+      <div class="wrap">
+        <div class="board" id="board">
+          <div class="col">
+            <div id="stickers"></div>
+            <article class="letter" id="letter"></article>
+          </div>
+          <aside class="photos" id="photos"></aside>
+        </div>
+      </div>
+    </div>
+
+    <div class="banner">static preview · /about</div>
+
+    <script src="preview-data.js"></script>
+    <script>
+      // Header comes from src/data/pages.ts via preview-data.js — never retyped.
+      (function () {
+        const h = (window.PREVIEW && window.PREVIEW.pages && window.PREVIEW.pages['about']) || null;
+        if (!h) return;
+        const eb = document.getElementById('pgEyebrow');
+        const it = document.getElementById('pgIntro');
+        if (eb) eb.textContent = h.eyebrow;
+        if (it) { if (h.intro) it.textContent = h.intro; else it.remove(); }
+      })();
+
+      const { letter, photos, stickers } = window.PREVIEW.about;
+
+      const textures = [];   // off — see src/data/about.ts
+
+      const ROT = { tl: 180, tr: 270, bl: 90, br: 0 };
+      const PLACE = {
+        tl: 'left:-6%;top:-3%', tr: 'right:-6%;top:-3%',
+        bl: 'left:-6%;bottom:-3%', br: 'right:-6%;bottom:-3%',
+      };
+
+      function tornEdge(seed) {
+        const wob = (i) => ((seed * (i + 3) * 7919) % 17) - 8;
+        let d = 'M 100 0';
+        for (let i = 1; i <= 7; i++) {
+          const t = i / 7;
+          const x = 100 - t * 100 + wob(i);
+          const y = t * 100 + wob(i + 5) * 0.6;
+          const cx = 100 - (t - 0.5 / 7) * 100 + wob(i + 2) * 1.6;
+          const cy = (t - 0.5 / 7) * 100 + wob(i + 7);
+          d += ` Q ${cx} ${cy} ${x} ${y}`;
+        }
+        return d + ' L 0 100 L 0 0 Z';
+      }
+
+      const TEX = {
+        'mosaic-green': (id) => mosaic(id, '#2f8f6d', '#7fd4b0'),
+        'mosaic-pink':  (id) => mosaic(id, '#d59ec0', '#f0cfe0'),
+        azulejo: (id) => `<defs><pattern id="${id}-p" width="25" height="25" patternUnits="userSpaceOnUse"><rect width="25" height="25" fill="#f2efe4"/><g fill="none" stroke="#2f4d86" stroke-width="1.4"><rect x="1" y="1" width="23" height="23"/><circle cx="12.5" cy="12.5" r="5.5"/></g>${[0,90,180,270].map(a=>`<path d="M12.5 4 C15 8 15 10 12.5 12.5 C10 10 10 8 12.5 4 Z" transform="rotate(${a} 12.5 12.5)" fill="#3a5f9e"/>`).join('')}<circle cx="12.5" cy="12.5" r="1.8" fill="#2f4d86"/></pattern></defs><rect width="100" height="100" fill="url(#${id}-p)"/>`,
+        lace: (id) => `<defs><pattern id="${id}-p" width="20" height="20" patternUnits="userSpaceOnUse"><g stroke="#a8324a" stroke-width="0.4" opacity="0.55"><path d="M0 10 H20 M10 0 V20 M0 0 L20 20 M20 0 L0 20"/></g><g stroke="#a8324a" stroke-width="1.1" fill="none">${[0,60,120,180,240,300].map(a=>`<ellipse cx="10" cy="4.6" rx="2.6" ry="4.2" transform="rotate(${a} 10 10)"/>`).join('')}<circle cx="10" cy="10" r="1.5"/></g></pattern></defs><rect width="100" height="100" fill="url(#${id}-p)"/>`,
+        rug: (id) => `<defs><pattern id="${id}-p" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#8d2b2b"/><g stroke="#e6c79a" stroke-width="1" fill="none"><path d="M10 2 L18 10 L10 18 L2 10 Z"/><path d="M10 6 L14 10 L10 14 L6 10 Z" fill="#1d3461" stroke="none"/><circle cx="10" cy="10" r="1.4" fill="#e6c79a" stroke="none"/></g><path d="M0 0 H20 M0 20 H20" stroke="#1d3461" stroke-width="1.6"/></pattern></defs><rect width="100" height="100" fill="url(#${id}-p)"/>`,
+      };
+      function mosaic(id, from, to) {
+        return `<defs><linearGradient id="${id}-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${from}"/><stop offset="55%" stop-color="${to}"/><stop offset="100%" stop-color="${from}"/></linearGradient><pattern id="${id}-p" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="url(#${id}-g)"/><rect width="6" height="6" x="0.5" y="0.5" rx="0.6" fill="#fff" opacity="0.22"/></pattern></defs><rect width="100" height="100" fill="url(#${id}-g)"/><rect width="100" height="100" fill="url(#${id}-p)"/>`;
+      }
+
+
+      const S = '#241f1c';
+      const backing = (seed) => {
+        const j = (n) => 6 + ((seed * n) % 9);
+        return `<path d="M ${j(3)} ${j(5)} L ${100 - j(7)} ${j(2)} L ${100 - j(4)} ${100 - j(6)} L ${j(8)} ${100 - j(3)} Z" fill="#e8dcc8" opacity="0.9"/>`;
+      };
+      const petals = () => Array.from({ length: 9 }, (_, i) => {
+        const a = (i / 9) * Math.PI * 2;
+        const cx = 50 + Math.cos(a) * 26, cy = 50 + Math.sin(a) * 26;
+        return `<ellipse cx="${cx}" cy="${cy}" rx="15" ry="9" transform="rotate(${(a * 180) / Math.PI} ${cx} ${cy})"/>`;
+      }).join('');
+      const SHAPES = {
+        star: `<path d="M50 14 L61 40 L88 43 L67 61 L74 88 L50 73 L26 88 L33 61 L12 43 L39 40 Z" fill="${S}" stroke="${S}" stroke-width="4" stroke-linejoin="round"/>`,
+        sparkle: `<path d="M50 8 C54 34 66 46 92 50 C66 54 54 66 50 92 C46 66 34 54 8 50 C34 46 46 34 50 8 Z" fill="${S}"/>`,
+        burst: `<g stroke="${S}" stroke-width="5" stroke-linecap="round"><line x1="50" y1="6" x2="50" y2="94"/><line x1="8" y1="50" x2="92" y2="50"/><line x1="18" y1="18" x2="83" y2="81"/><line x1="82" y1="17" x2="19" y2="84"/><line x1="32" y1="10" x2="69" y2="90"/><line x1="90" y1="33" x2="11" y2="68"/></g>`,
+        flower: `<g stroke="${S}" stroke-width="4.5" fill="none" stroke-linecap="round">${petals()}<circle cx="50" cy="50" r="9"/><circle cx="50" cy="50" r="2.5" fill="${S}"/></g>`,
+        crown: `<g stroke="${S}" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M18 74 L26 30 L40 52 L50 24 L60 52 L74 30 L82 74 Z"/><line x1="20" y1="80" x2="80" y2="80"/><circle cx="26" cy="26" r="4" fill="${S}"/><circle cx="50" cy="20" r="4" fill="${S}"/><circle cx="74" cy="26" r="4" fill="${S}"/></g>`,
+      };
+
+      document.getElementById('letter').innerHTML =
+        `<p>${letter.salutation}</p>` +
+        letter.paragraphs.map((t) => `<p>${t}</p>`).join('') +
+        `<p>${letter.signoff}</p><p class="sig">${letter.signature}</p>`;
+
+      document.getElementById('stickers').innerHTML = stickers.map((s, i) => `
+        <div class="sticker" style="left:${s.x}%;top:${s.y}%;width:${s.size}%;rotate:${s.rotate}deg">
+          <svg viewBox="0 0 100 100" aria-hidden>${s.paper ? backing(i + 2) : ''}${SHAPES[s.kind]}</svg>
+        </div>`).join('');
+
+      document.getElementById('photos').innerHTML = photos.map((p) => `
+        <figure class="polaroid" style="rotate:${p.rotate}deg">
+          <div class="frame"><img src="${p.src}" alt="${p.alt.replace(/"/g, '&quot;')}"></div>
+          <figcaption>${p.caption}</figcaption>
+        </figure>`).join('');
+
+
+
+    </script>
+  </body>
+</html>
