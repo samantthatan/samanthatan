@@ -12,11 +12,7 @@ next-env.d.ts
 # Source audio: the full track stays local; only the trimmed clip in public/audio ships.
 /*.mp3
 
-captions.txt
 
-collage.txt
-travel.txt
-pages.txt
 
 # ── raw photo sources ───────────────────────────────────────────────────────
 # Originals dropped here to be processed by scripts/import_*.py. The web-sized
@@ -37,3 +33,15 @@ pages.txt
 /running/
 /singapore/
 /dance.JPEG
+
+# ── editable-copy working files ─────────────────────────────────────────────
+# Regenerated from src/data/ by scripts/*_text.py export. They're scratch
+# space for editing prose, not source of truth — the data files are.
+/captions.txt
+/collage.txt
+/travel.txt
+/pages.txt
+/work.txt
+
+# Claude Code local tool permissions — machine-specific, not project config.
+.claude/settings.local.json
