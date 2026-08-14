@@ -175,7 +175,7 @@ def apply(force: bool = False) -> None:
     open(DATA, "w", encoding="utf-8").write(src)
     total = sum(len(l) for _, l in sections)
     print(f"updated {DATA} — {len(sections)} sections, {total} paragraphs")
-    print("now run: python3 scripts/gen_preview_data.py")
+    print("the dev server picks this up on save — no rebuild step")
 
 
 if __name__ == "__main__":

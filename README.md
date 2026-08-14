@@ -92,20 +92,20 @@ card starts linking itself — no layout change.
 
 ---
 
-## Previewing without Node
+## Running it
 
-`preview.html` is a disposable static harness (delete it whenever). It exists because
-there's no Node here yet: it runs the **real** liquid-chrome GLSL in vanilla WebGL and
-mirrors the collage/gallery CSS, so the look could be verified before the app builds.
-Serve it from this directory:
+Node and the dependencies are installed, so:
 
 ```bash
-python3 -m http.server 8787
+npm run dev        # http://localhost:3000
+npm run build      # production build
+npm run typecheck  # tsc --noEmit
 ```
 
-Then open <http://127.0.0.1:8787/preview.html>. Its shader and tuning values are kept
-identical to `src/components/chrome/`; if you tune one, tune the other or just delete the
-harness once `npm run dev` works.
+There used to be a `preview-*.html` static harness here, built before Node was
+available so the design could be checked without a build step. It's gone — the
+app runs, and keeping a hand-synced copy of every page was a steady source of
+drift. See git history if you ever want it back.
 
 ---
 

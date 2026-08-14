@@ -178,7 +178,7 @@ def apply(force: bool = False) -> None:
     open(GALLERIES, "w", encoding="utf-8").write(gal)
 
     print(f"updated {changed} trip card(s) and {gal_changed} intro(s)")
-    print("now run: python3 scripts/gen_preview_data.py")
+    print("the dev server picks this up on save — no rebuild step")
 
 
 if __name__ == "__main__":

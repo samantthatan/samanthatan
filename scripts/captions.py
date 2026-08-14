@@ -121,7 +121,7 @@ def apply(force: bool = False) -> None:
         open(DATA, "w").write(out)
     print(f"updated {changed} caption(s) in {DATA}")
     if changed:
-        print("run `python3 scripts/gen_preview_data.py` to refresh the preview")
+        print("the dev server picks this up on save — no rebuild step")
 
 
 if __name__ == "__main__":

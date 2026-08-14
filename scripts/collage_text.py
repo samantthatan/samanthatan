@@ -9,8 +9,8 @@ Edit the landing page's object labels and hover lines in one text file.
 These are the words on the landing collage: the big label under each object and
 the handwritten line beneath it. Apostrophes are handled — type them normally.
 
-`apply` updates `src/data/collage.ts` *and* the copy inside `preview.html`, so
-the static preview doesn't drift from the real page.
+`apply` writes straight into `src/data/collage.ts`; the dev server picks it up
+on save.
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ import re
 import sys
 
 DATA = "src/data/collage.ts"
-PREVIEW = "preview.html"
 TXT = "collage.txt"
 
 HEADER = """# ─────────────────────────────────────────────────────────────────────────────
@@ -130,24 +129,7 @@ def apply(force: bool = False) -> None:
 
     open(DATA, "w", encoding="utf-8").write(ENTRY.sub(swap, src))
 
-    # keep the static preview in step
-    prev = open(PREVIEW, encoding="utf-8").read()
-    for oid, e in edits.items():
-        if "label" in e:
-            prev = re.sub(
-                rf"(\{{ id:'{oid}',\s*label:')(?:[^'\\]|\\.)*(')",
-                lambda mm, v=e["label"]: mm.group(1) + ts_escape(v) + mm.group(2),
-                prev,
-            )
-        if "blurb" in e:
-            prev = re.sub(
-                rf"(\{{ id:'{oid}',.*?blurb:')(?:[^'\\]|\\.)*(')",
-                lambda mm, v=e["blurb"]: mm.group(1) + ts_escape(v) + mm.group(2),
-                prev,
-            )
-    open(PREVIEW, "w", encoding="utf-8").write(prev)
-
-    print(f"updated {changed} object(s) in {DATA} and synced {PREVIEW}")
+    print(f"updated {changed} object(s) in {DATA}")
 
 
 if __name__ == "__main__":

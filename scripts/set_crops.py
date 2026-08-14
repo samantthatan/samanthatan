@@ -66,7 +66,7 @@ def main() -> None:
     )
     open(DATA, "w").write(out)
     print(f"set aspect on {changed} photo(s); {skipped} file(s) missing")
-    print("now run: python3 scripts/gen_preview_data.py")
+    print("the dev server picks this up on save — no rebuild step")
 
 
 if __name__ == "__main__":
