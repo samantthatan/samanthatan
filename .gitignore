@@ -58,3 +58,7 @@ next-env.d.ts
 /index.html
 /PROMPT.md
 /BUILD-PROMPT.md
+
+# Python bytecode from the scripts/
+__pycache__/
+*.pyc
